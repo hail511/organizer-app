@@ -802,8 +802,8 @@ struct FormShell<Content: View>: View {
 func fieldLabel(_ text: String, _ p: Palette) -> some View {
     Text(text).font(.subheadline.weight(.semibold)).foregroundColor(p.muted)
 }
-func textFieldStyle(_ p: Palette) -> some ViewModifier { TextFieldStyle(p: p) }
-struct TextFieldStyle: ViewModifier {
+func appFieldStyle(_ p: Palette) -> some ViewModifier { AppFieldStyle(p: p) }
+struct AppFieldStyle: ViewModifier {
     let p: Palette
     func body(content: Content) -> some View {
         content.padding(.horizontal, 14).frame(minHeight: 48)
@@ -836,11 +836,11 @@ struct SettingsForm: View {
         FormShell(title: "بياناتك", error: error, canDelete: false, onSave: save, onDelete: nil) {
             VStack(alignment: .leading, spacing: 8) {
                 fieldLabel("الدخل الشهري (ر.س) — اتركه فارغًا إن ما تبغى", p)
-                TextField("مثال: 8000", text: $income).keyboardType(.decimalPad).modifier(textFieldStyle(p))
+                TextField("مثال: 8000", text: $income).keyboardType(.decimalPad).modifier(appFieldStyle(p))
                 fieldLabel("يوم نزول الدخل (1–31)", p)
-                TextField("مثال: 27", text: $incomeDay).keyboardType(.numberPad).modifier(textFieldStyle(p))
+                TextField("مثال: 27", text: $incomeDay).keyboardType(.numberPad).modifier(appFieldStyle(p))
                 fieldLabel("حد مصروف الأكل اليومي (ر.س)", p)
-                TextField("مثال: 60", text: $foodLimit).keyboardType(.decimalPad).modifier(textFieldStyle(p))
+                TextField("مثال: 60", text: $foodLimit).keyboardType(.decimalPad).modifier(appFieldStyle(p))
             }
         }
         .onAppear {
@@ -888,9 +888,9 @@ struct FoodForm: View {
                   onDelete: { if let e = existing { store.data.foodLogs.removeAll { $0.id == e.id } } }) {
             VStack(alignment: .leading, spacing: 8) {
                 fieldLabel("المبلغ (ر.س)", p)
-                TextField("مثال: 45", text: $amount).keyboardType(.decimalPad).modifier(textFieldStyle(p))
+                TextField("مثال: 45", text: $amount).keyboardType(.decimalPad).modifier(appFieldStyle(p))
                 fieldLabel("ملاحظة (اختياري)", p)
-                TextField("وش أكلت؟", text: $note).modifier(textFieldStyle(p))
+                TextField("وش أكلت؟", text: $note).modifier(appFieldStyle(p))
                 fieldLabel("التاريخ", p)
                 DatePicker("", selection: $date, displayedComponents: .date)
                     .labelsHidden().frame(maxWidth: .infinity, alignment: .leading)
@@ -934,7 +934,7 @@ struct ScheduleForm: View {
                   onDelete: { if let e = existing { store.data.schedule.removeAll { $0.id == e.id } } }) {
             VStack(alignment: .leading, spacing: 8) {
                 fieldLabel("المادة", p)
-                TextField("اسم المادة", text: $title).modifier(textFieldStyle(p))
+                TextField("اسم المادة", text: $title).modifier(appFieldStyle(p))
                 fieldLabel("اليوم", p)
                 Picker("", selection: $weekday) {
                     ForEach(1...7, id: \.self) { Text(weekdayNames[$0]).tag($0) }
@@ -951,14 +951,14 @@ struct ScheduleForm: View {
                     Spacer()
                 }
                 fieldLabel("المبنى", p)
-                TextField("المبنى", text: $building).modifier(textFieldStyle(p))
+                TextField("المبنى", text: $building).modifier(appFieldStyle(p))
                 fieldLabel("القاعة", p)
-                TextField("القاعة", text: $room).modifier(textFieldStyle(p))
+                TextField("القاعة", text: $room).modifier(appFieldStyle(p))
                 Toggle("هذه الحصة بمبنى مختلف عن المعتاد", isOn: $different)
                     .tint(p.primary).frame(minHeight: 44)
                 if different {
                     fieldLabel("المبنى المعتاد", p)
-                    TextField("المبنى المعتاد", text: $usual).modifier(textFieldStyle(p))
+                    TextField("المبنى المعتاد", text: $usual).modifier(appFieldStyle(p))
                 }
             }
         }
@@ -1010,11 +1010,11 @@ struct FixedForm: View {
                   onDelete: { if let e = existing { store.data.fixedExpenses.removeAll { $0.id == e.id } } }) {
             VStack(alignment: .leading, spacing: 8) {
                 fieldLabel("الاسم", p)
-                TextField("مثال: إيجار", text: $name).modifier(textFieldStyle(p))
+                TextField("مثال: إيجار", text: $name).modifier(appFieldStyle(p))
                 fieldLabel("المبلغ الشهري (ر.س)", p)
-                TextField("المبلغ", text: $amount).keyboardType(.decimalPad).modifier(textFieldStyle(p))
+                TextField("المبلغ", text: $amount).keyboardType(.decimalPad).modifier(appFieldStyle(p))
                 fieldLabel("يوم الاستحقاق (1–31، اختياري)", p)
-                TextField("مثال: 25", text: $dueDay).keyboardType(.numberPad).modifier(textFieldStyle(p))
+                TextField("مثال: 25", text: $dueDay).keyboardType(.numberPad).modifier(appFieldStyle(p))
             }
         }
         .onAppear {
@@ -1060,14 +1060,14 @@ struct PlannedForm: View {
                   onDelete: { if let e = existing { store.data.plannedCosts.removeAll { $0.id == e.id } } }) {
             VStack(alignment: .leading, spacing: 8) {
                 fieldLabel("الاسم", p)
-                TextField("وش التكلفة؟", text: $name).modifier(textFieldStyle(p))
+                TextField("وش التكلفة؟", text: $name).modifier(appFieldStyle(p))
                 fieldLabel("المبلغ (ر.س)", p)
-                TextField("المبلغ", text: $amount).keyboardType(.decimalPad).modifier(textFieldStyle(p))
+                TextField("المبلغ", text: $amount).keyboardType(.decimalPad).modifier(appFieldStyle(p))
                 fieldLabel("التاريخ", p)
                 DatePicker("", selection: $date, displayedComponents: .date)
                     .labelsHidden().frame(maxWidth: .infinity, alignment: .leading)
                 fieldLabel("ملاحظة (اختياري)", p)
-                TextField("ملاحظة", text: $note).modifier(textFieldStyle(p))
+                TextField("ملاحظة", text: $note).modifier(appFieldStyle(p))
             }
         }
         .onAppear {
@@ -1105,9 +1105,9 @@ struct SubForm: View {
                   onDelete: { if let e = existing { store.data.subscriptions.removeAll { $0.id == e.id } } }) {
             VStack(alignment: .leading, spacing: 8) {
                 fieldLabel("الاسم", p)
-                TextField("اسم الاشتراك", text: $name).modifier(textFieldStyle(p))
+                TextField("اسم الاشتراك", text: $name).modifier(appFieldStyle(p))
                 fieldLabel("السعر (ر.س)", p)
-                TextField("السعر", text: $price).keyboardType(.decimalPad).modifier(textFieldStyle(p))
+                TextField("السعر", text: $price).keyboardType(.decimalPad).modifier(appFieldStyle(p))
                 fieldLabel("الدورة", p)
                 Picker("", selection: $cycle) {
                     ForEach(SubCycle.allCases, id: \.self) { Text($0.rawValue).tag($0) }
@@ -1158,14 +1158,14 @@ struct TaskForm: View {
                   onDelete: { if let e = existing { store.data.tasks.removeAll { $0.id == e.id } } }) {
             VStack(alignment: .leading, spacing: 8) {
                 fieldLabel("العنوان", p)
-                TextField("وش المهمة؟", text: $title).modifier(textFieldStyle(p))
+                TextField("وش المهمة؟", text: $title).modifier(appFieldStyle(p))
                 Toggle("لها تاريخ استحقاق", isOn: $hasDate).tint(p.primary).frame(minHeight: 44)
                 if hasDate {
                     DatePicker("", selection: $date, displayedComponents: .date)
                         .labelsHidden().frame(maxWidth: .infinity, alignment: .leading)
                 }
                 fieldLabel("ملاحظة (اختياري)", p)
-                TextField("ملاحظة", text: $note).modifier(textFieldStyle(p))
+                TextField("ملاحظة", text: $note).modifier(appFieldStyle(p))
             }
         }
         .onAppear {
