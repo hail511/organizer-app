@@ -1,0 +1,39 @@
+workflows:
+  ios-unsigned:
+    name: Build unsigned IPA
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      xcode: latest
+    scripts:
+      - name: Generate app icon
+        script: |
+          pip3 install --quiet pillow || pip3 install --quiet --break-system-packages pillow
+          python3 scripts/make_icon.py
+          ls -R OrganizerApp/Assets.xcassets
+          test -f OrganizerApp/Assets.xcassets/AppIcon.appiconset/Contents.json
+      - name: Install XcodeGen
+        script: brew install xcodegen
+      - name: Generate project
+        script: |
+          xcodegen generate
+          grep -q Assets.xcassets OrganizerApp.xcodeproj/project.pbxproj || { echo "ERROR: Assets.xcassets not in generated project"; exit 1; }
+      - name: Build unsigned app
+        script: |
+          xcodebuild -project OrganizerApp.xcodeproj -scheme OrganizerApp \
+            -configuration Release -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+            build
+      - name: Package IPA
+        script: |
+          APP=$(find build/Build/Products/Release-iphoneos -maxdepth 1 -name '*.app' | head -1)
+          echo "App: $APP"
+          ls -la "$APP"
+          test -f "$APP/Assets.car" || { echo "ERROR: Assets.car missing - app icon not compiled"; exit 1; }
+          mkdir -p Payload
+          cp -R "$APP" Payload/
+          zip -r OrganizerApp.ipa Payload
+          ls -lh OrganizerApp.ipa
+    artifacts:
+      - OrganizerApp.ipa
