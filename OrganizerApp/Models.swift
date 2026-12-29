@@ -7,6 +7,39 @@ struct FoodLog: Identifiable, Codable {
     var date: Date
 }
 
+enum ExpenseCategory: String, Codable, CaseIterable {
+    case food = "أكل"
+    case car = "سيارة"
+    case fuel = "بنزين"
+    case supermarket = "سوبر ماركت"
+    case coffee = "قهوة"
+    case shopping = "تسوق"
+    case bills = "فواتير"
+    case health = "صحة"
+    case other = "أخرى"
+    var icon: String {
+        switch self {
+        case .food: return "fork.knife"
+        case .car: return "car.fill"
+        case .fuel: return "fuelpump.fill"
+        case .supermarket: return "cart.fill"
+        case .coffee: return "cup.and.saucer.fill"
+        case .shopping: return "bag.fill"
+        case .bills: return "doc.text.fill"
+        case .health: return "cross.case.fill"
+        case .other: return "tag.fill"
+        }
+    }
+}
+
+struct PersonalExpense: Identifiable, Codable {
+    var id = UUID()
+    var amount: Double
+    var category: ExpenseCategory
+    var note: String
+    var date: Date
+}
+
 struct ScheduleEntry: Identifiable, Codable {
     var id = UUID()
     var title: String
@@ -74,10 +107,11 @@ struct AppData: Codable {
     var plannedCosts: [PlannedCost] = []
     var subscriptions: [Subscription] = []
     var tasks: [TaskItem] = []
+    var personalExpenses: [PersonalExpense] = []
 
     init() {}
     enum CodingKeys: String, CodingKey {
-        case income, incomeDay, foodLimit, foodLogs, schedule, fixedExpenses, plannedCosts, subscriptions, tasks
+        case income, incomeDay, foodLimit, foodLogs, schedule, fixedExpenses, plannedCosts, subscriptions, tasks, personalExpenses
     }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -90,6 +124,7 @@ struct AppData: Codable {
         plannedCosts = try c.decodeIfPresent([PlannedCost].self, forKey: .plannedCosts) ?? []
         subscriptions = try c.decodeIfPresent([Subscription].self, forKey: .subscriptions) ?? []
         tasks = try c.decodeIfPresent([TaskItem].self, forKey: .tasks) ?? []
+        personalExpenses = try c.decodeIfPresent([PersonalExpense].self, forKey: .personalExpenses) ?? []
         // نسخة 1.0 كانت تحفظ الصفر مكان «غير مُدخل»
         if income == 0 { income = nil }
         if foodLimit == 0 { foodLimit = nil }
@@ -123,6 +158,28 @@ final class Store: ObservableObject {
         let cal = Calendar.current
         guard let interval = cal.dateInterval(of: .month, for: Date()) else { return 0 }
         return data.foodLogs.filter { interval.contains($0.date) }.reduce(0) { $0 + $1.amount }
+    }
+    var todayExpenses: Double {
+        data.personalExpenses.filter { Calendar.current.isDateInToday($0.date) }.reduce(0) { $0 + $1.amount }
+    }
+    var weekExpenses: Double {
+        let cal = Calendar.current
+        let today = cal.startOfDay(for: Date())
+        let offset = cal.component(.weekday, from: today) - 1
+        guard let start = cal.date(byAdding: .day, value: -offset, to: today),
+              let end = cal.date(byAdding: .day, value: 7, to: start) else { return 0 }
+        return data.personalExpenses.filter { $0.date >= start && $0.date < end }.reduce(0) { $0 + $1.amount }
+    }
+    var monthExpenses: Double {
+        let cal = Calendar.current
+        guard let interval = cal.dateInterval(of: .month, for: Date()) else { return 0 }
+        return data.personalExpenses.filter { interval.contains($0.date) }.reduce(0) { $0 + $1.amount }
+    }
+    func monthExpenses(for category: ExpenseCategory) -> Double {
+        let cal = Calendar.current
+        guard let interval = cal.dateInterval(of: .month, for: Date()) else { return 0 }
+        return data.personalExpenses.filter { $0.category == category && interval.contains($0.date) }
+            .reduce(0) { $0 + $1.amount }
     }
     var fixedTotal: Double { data.fixedExpenses.reduce(0) { $0 + $1.amount } }
     var upcomingPlannedTotal: Double {
