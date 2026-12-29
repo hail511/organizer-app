@@ -50,6 +50,7 @@ enum SheetKind: Identifiable {
     case planned(PlannedCost?)
     case sub(Subscription?)
     case task(TaskItem?)
+    case expense(PersonalExpense?)
     var id: String {
         switch self {
         case .settings: return "settings"
@@ -59,6 +60,7 @@ enum SheetKind: Identifiable {
         case .planned(let x): return "planned-\(x?.id.uuidString ?? "new")"
         case .sub(let x): return "sub-\(x?.id.uuidString ?? "new")"
         case .task(let x): return "task-\(x?.id.uuidString ?? "new")"
+        case .expense(let x): return "expense-\(x?.id.uuidString ?? "new")"
         }
     }
 }
@@ -71,6 +73,7 @@ struct ContentView: View {
         ("اليوم", "sun.max.fill"),
         ("الجدول", "calendar"),
         ("الفلوس", "wallet.pass.fill"),
+        ("المصاريف", "chart.pie.fill"),
         ("الاشتراكات", "arrow.triangle.2.circlepath"),
         ("المهام", "list.bullet")
     ]
@@ -83,7 +86,8 @@ struct ContentView: View {
                 case 0: TodayView(sheet: $sheet)
                 case 1: ScheduleView(sheet: $sheet)
                 case 2: MoneyView(sheet: $sheet)
-                case 3: SubsView(sheet: $sheet)
+                case 3: ExpensesView(sheet: $sheet)
+                case 4: SubsView(sheet: $sheet)
                 default: TasksView(sheet: $sheet)
                 }
             }
@@ -122,6 +126,7 @@ struct ContentView: View {
             case .planned(let x): PlannedForm(existing: x)
             case .sub(let x): SubForm(existing: x)
             case .task(let x): TaskForm(existing: x)
+            case .expense(let x): ExpenseForm(existing: x)
             }
         }
     }
@@ -518,6 +523,8 @@ struct MoneyView: View {
                             .foregroundColor(store.leftover >= 0 ? p.green : p.red)
                     }
                     Text("مصروف أكل الشهر \(sar(store.monthFood)) — للملاحظة فقط، ما يُخصم من المتبقي")
+                    Text("مصاريفك الشخصية هالشهر \(sar(store.monthExpenses)) — تلقاها مفصّلة في قسم المصاريف")
+                        .font(.caption).foregroundColor(p.muted)
                         .font(.caption).foregroundColor(p.muted)
                     Button { sheet = .settings } label: {
                         Text("تعديل الدخل").font(.subheadline.weight(.bold))
@@ -577,6 +584,103 @@ struct MoneyView: View {
             Spacer()
             Text(value).font(.body.weight(.semibold)).foregroundColor(p.text)
         }.frame(minHeight: 32)
+    }
+}
+
+
+// MARK: - المصاريف الشخصية
+struct ExpensesView: View {
+    @EnvironmentObject var store: Store
+    @Environment(\.colorScheme) private var scheme
+    @Binding var sheet: SheetKind?
+    var body: some View {
+        let p = Palette(scheme)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                pageTitle("المصاريف", "مصاريفك الشخصية حسب النوع", p)
+
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("مجموع مصاريفك").font(.headline).foregroundColor(.white.opacity(0.9))
+                    Text(sar(store.monthExpenses)).font(.title.bold()).foregroundColor(.white)
+                    Text("هالشهر").font(.subheadline).foregroundColor(.white.opacity(0.85))
+                    Button { sheet = .expense(nil) } label: {
+                        Text("أضف مصروف").font(.subheadline.weight(.bold))
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                            .background(Color.white).foregroundColor(p.primary)
+                            .clipShape(Capsule())
+                    }
+                }
+                .padding(18)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(p.primary)
+                .clipShape(RoundedRectangle(cornerRadius: 18))
+                .shadow(color: p.primary.opacity(0.3), radius: 10, y: 4)
+
+                HStack(spacing: 10) {
+                    expenseTotalCard("اليوم", store.todayExpenses, p)
+                    expenseTotalCard("الأسبوع", store.weekExpenses, p)
+                    expenseTotalCard("الشهر", store.monthExpenses, p)
+                }
+
+                // مجموع كل نوع هالشهر
+                VStack(alignment: .leading, spacing: 8) {
+                    sectionHeader("حسب النوع هالشهر", actionTitle: nil, p, action: nil)
+                    let cats = ExpenseCategory.allCases.filter { store.monthExpenses(for: $0) > 0 }
+                        .sorted { store.monthExpenses(for: $0) > store.monthExpenses(for: $1) }
+                    if cats.isEmpty { emptyText("ما سجّلت مصاريف هالشهر بعد", p) }
+                    ForEach(cats, id: \.self) { cat in
+                        HStack(spacing: 10) {
+                            Image(systemName: cat.icon)
+                                .font(.body.weight(.semibold)).foregroundColor(p.primary)
+                                .frame(width: 38, height: 38)
+                                .background(p.primary.opacity(0.12)).clipShape(Circle())
+                            Text(cat.rawValue).foregroundColor(p.text).font(.body.weight(.semibold))
+                            Spacer()
+                            Text(sar(store.monthExpenses(for: cat)))
+                                .font(.body.weight(.semibold)).foregroundColor(p.text)
+                        }.frame(minHeight: 44)
+                        if cat != cats.last { Divider().background(p.border) }
+                    }
+                }.cardStyle(p)
+
+                // كل المصاريف
+                VStack(alignment: .leading, spacing: 8) {
+                    sectionHeader("مصاريفك", actionTitle: "إضافة", p) { sheet = .expense(nil) }
+                    let list = store.data.personalExpenses.sorted { $0.date > $1.date }
+                    if list.isEmpty { emptyText("ما فيه مصاريف بعد، اضغط إضافة وسجّل أول مصروف", p) }
+                    ForEach(list) { e in
+                        Button { sheet = .expense(e) } label: {
+                            HStack(spacing: 10) {
+                                Image(systemName: e.category.icon)
+                                    .font(.body.weight(.semibold)).foregroundColor(p.primary)
+                                    .frame(width: 38, height: 38)
+                                    .background(p.primary.opacity(0.12)).clipShape(Circle())
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(e.note.isEmpty ? e.category.rawValue : e.note)
+                                        .foregroundColor(p.text).font(.body.weight(.semibold))
+                                    Text("\(e.category.rawValue) · \(relativeDayLabel(e.date)) · \(shortDate(e.date))")
+                                        .font(.caption).foregroundColor(p.muted)
+                                }
+                                Spacer()
+                                Text(sar(e.amount)).font(.body.weight(.semibold)).foregroundColor(p.text)
+                            }.frame(minHeight: 44)
+                        }
+                        if e.id != list.last?.id { Divider().background(p.border) }
+                    }
+                }.cardStyle(p)
+            }
+            .padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 110)
+        }
+    }
+    func expenseTotalCard(_ title: String, _ value: Double, _ p: Palette) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title).font(.caption.weight(.semibold)).foregroundColor(p.muted)
+            Text(sar(value)).font(.headline).foregroundColor(p.text)
+        }
+        .padding(14).frame(maxWidth: .infinity, alignment: .leading)
+        .background(p.card).clipShape(RoundedRectangle(cornerRadius: 18))
+        .overlay(RoundedRectangle(cornerRadius: 18).stroke(p.border, lineWidth: 1))
+        .shadow(color: .black.opacity(0.05), radius: 6, y: 2)
     }
 }
 
@@ -908,6 +1012,72 @@ struct FoodForm: View {
             store.data.foodLogs[i].date = date
         } else {
             store.data.foodLogs.append(FoodLog(amount: v, note: note.trimmingCharacters(in: .whitespaces), date: date))
+        }
+        dismiss()
+    }
+}
+
+
+struct ExpenseForm: View {
+    @EnvironmentObject var store: Store
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.dismiss) private var dismiss
+    let existing: PersonalExpense?
+    @State private var amount = ""
+    @State private var category: ExpenseCategory = .food
+    @State private var note = ""
+    @State private var date = Date()
+    @State private var error: String? = nil
+    var body: some View {
+        let p = Palette(scheme)
+        FormShell(title: existing == nil ? "مصروف جديد" : "تعديل مصروف", error: error,
+                  canDelete: existing != nil, onSave: save,
+                  onDelete: { if let e = existing { store.data.personalExpenses.removeAll { $0.id == e.id } } }) {
+            VStack(alignment: .leading, spacing: 8) {
+                fieldLabel("نوع الصرف", p)
+                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
+                    ForEach(ExpenseCategory.allCases, id: \.self) { cat in
+                        Button { category = cat } label: {
+                            VStack(spacing: 6) {
+                                Image(systemName: cat.icon).font(.title3.weight(.semibold))
+                                Text(cat.rawValue).font(.caption.weight(.semibold))
+                            }
+                            .frame(maxWidth: .infinity, minHeight: 64)
+                            .foregroundColor(category == cat ? .white : p.text)
+                            .background(category == cat ? p.primary : p.card)
+                            .clipShape(RoundedRectangle(cornerRadius: 14))
+                            .overlay(RoundedRectangle(cornerRadius: 14)
+                                .stroke(category == cat ? p.primary : p.border, lineWidth: 1))
+                        }
+                        .accessibilityLabel(cat.rawValue)
+                    }
+                }
+                fieldLabel("المبلغ (ر.س)", p)
+                TextField("مثال: 50", text: $amount).keyboardType(.decimalPad).modifier(appFieldStyle(p))
+                fieldLabel("ملاحظة (اختياري)", p)
+                TextField("في وش صرفته؟", text: $note).modifier(appFieldStyle(p))
+                fieldLabel("التاريخ", p)
+                DatePicker("", selection: $date, displayedComponents: .date)
+                    .labelsHidden().frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .onAppear {
+            if let e = existing {
+                amount = amountText(e.amount); category = e.category; note = e.note; date = e.date
+            }
+        }
+    }
+    func save() {
+        guard let v = parseAmount(amount) else { error = "المبلغ لازم يكون رقمًا أكبر من صفر"; return }
+        let cleanNote = note.trimmingCharacters(in: .whitespaces)
+        if let e = existing, let i = store.data.personalExpenses.firstIndex(where: { $0.id == e.id }) {
+            store.data.personalExpenses[i].amount = v
+            store.data.personalExpenses[i].category = category
+            store.data.personalExpenses[i].note = cleanNote
+            store.data.personalExpenses[i].date = date
+        } else {
+            store.data.personalExpenses.append(
+                PersonalExpense(amount: v, category: category, note: cleanNote, date: date))
         }
         dismiss()
     }
